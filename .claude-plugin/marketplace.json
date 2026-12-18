@@ -1,11 +1,13 @@
 {
   "name": "getanim-skill",
-  "owner": { "name": "EtrozTaCapte" },
+  "owner": {
+    "name": "EtrozTaCapte"
+  },
   "plugins": [
     {
       "name": "getanim",
       "source": "./",
-      "description": "Récupère une animation ou le style d'une page web, l'écrit en prompt dans prompt-animation/, puis propose de l'intégrer au projet.",
+      "description": "Captures an animation or the style of a web page, writes it up as a prompt in prompt-animation/, then offers to integrate it into your project.",
       "version": "1.0.0"
     }
   ]

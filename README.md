@@ -1,46 +1,46 @@
-# getanim : récupérer une animation web et l'intégrer à ton projet
+# getanim: capture a web animation and drop it into your project
 
-Skill pour [Claude Code](https://claude.com/claude-code). Tu lui donnes l'URL d'une page et, si tu veux, l'animation qui t'intéresse. Il analyse la page (GSAP / ScrollTrigger, curseur, Lenis, Webflow, Framer, particules WebGL…), écrit un prompt détaillé avec les valeurs mesurées dans `prompt-animation/`, puis te propose de l'intégrer directement à ton projet.
+A skill for [Claude Code](https://claude.com/claude-code). Give it a page URL and, optionally, the animation you are after. It analyses the page (GSAP / ScrollTrigger, cursor effects, Lenis, Webflow, Framer, WebGL particles…), writes a detailed prompt with measured values into `prompt-animation/`, then offers to integrate it straight into your project.
 
 ```
-/getanim https://exemple.com
-/getanim https://exemple.com le curseur magnétique du hero
-/getanim https://exemple.com la section cartes qui se retournent au scroll
+/getanim https://example.com
+/getanim https://example.com the magnetic cursor in the hero
+/getanim https://example.com the section where cards flip on scroll
 ```
 
-Le skill recrée le **comportement et le style** à partir de mesures. Il ne copie ni le code, ni les textes, ni les images, ni la marque du site analysé.
+The skill recreates the **behaviour and the style** from measurements. It never copies the analysed site's code, copy, images or brand.
 
-## Ce qu'il fait
+## What it does
 
-1. **Capture** la page dans un navigateur piloté par Claude et lance le script `analyse-page.js`.
-2. **Lit le comportement réel** : déclencheurs ScrollTrigger, tweens, lissage du curseur, interactions Webflow, ressorts Framer, réglages des particules.
-3. **Écrit le prompt** dans `prompt-animation/<site>-<effet>.md` (le dossier est créé s'il n'existe pas, et un fichier existant n'est jamais écrasé : `-v2`, `-v3`…).
-4. **Te pose trois questions** : intégrer maintenant ? à quel endroit du projet (emplacements réels proposés) ? avec quels images, textes ou couleurs ?
-5. **Intègre** l'animation, installe les dépendances manquantes, lance build et lint, et note dans le fichier prompt où elle a été placée.
+1. **Captures** the page in a browser driven by Claude and runs the `analyse-page.js` script.
+2. **Reads the real behaviour**: ScrollTrigger triggers, tweens, cursor smoothing, Webflow interactions, Framer springs, particle settings.
+3. **Writes the prompt** to `prompt-animation/<site>-<effect>.md` (the folder is created if needed, and existing files are never overwritten: `-v2`, `-v3`…).
+4. **Asks you three questions**: integrate now? where in the project (real locations are suggested)? with which images, copy or colours?
+5. **Integrates** the animation, installs missing dependencies, runs build and lint, and notes in the prompt file where it was placed.
 
-## Prérequis
+## Requirements
 
 - Claude Code.
-- Un outil navigateur accessible à Claude : [Claude in Chrome](https://claude.com/chrome), le navigateur intégré de l'app Claude, ou un serveur MCP Playwright. Sans navigateur, le skill te demandera de coller toi-même le résultat du script dans la console de ton navigateur.
+- A browser tool Claude can use: [Claude in Chrome](https://claude.com/chrome), the Claude app's built-in browser, or a Playwright MCP server. Without a browser, the skill asks you to paste the script's output from your own browser console.
 
 ## Installation
 
-### Option 1 : en plugin (une commande)
+### Option 1: as a plugin (one command)
 
-Dans Claude Code :
+In Claude Code:
 
 ```
 /plugin marketplace add EtrozTaCapte/getanim-skill
 /plugin install getanim@getanim-skill
 ```
 
-Redémarre Claude Code si besoin. Le skill s'appelle alors `/getanim:getanim` (les skills de plugin portent le nom du plugin en préfixe). Claude le déclenche aussi tout seul quand tu lui demandes de récupérer une animation depuis une URL.
+Restart Claude Code if needed. The skill is then available as `/getanim:getanim` (plugin skills are prefixed with the plugin name). Claude also picks it up on its own when you ask it to capture an animation from a URL.
 
-Mise à jour : `/plugin marketplace update getanim-skill`.
+Update: `/plugin marketplace update getanim-skill`.
 
-### Option 2 : installation manuelle (commande `/getanim`)
+### Option 2: manual install (`/getanim` command)
 
-Copie le dossier `skills/getanim/` dans tes skills personnels :
+Copy the `skills/getanim/` folder into your personal skills:
 
 ```bash
 git clone https://github.com/EtrozTaCapte/getanim-skill.git
@@ -48,7 +48,7 @@ mkdir -p ~/.claude/skills
 cp -r getanim-skill/skills/getanim ~/.claude/skills/
 ```
 
-Tu dois obtenir :
+You should end up with:
 
 ```
 ~/.claude/skills/getanim/
@@ -56,31 +56,35 @@ Tu dois obtenir :
 └── analyse-page.js
 ```
 
-Pour l'installer dans un seul projet, copie le dossier dans `.claude/skills/getanim/` à la racine du projet.
+To install it for a single project, copy the folder to `.claude/skills/getanim/` at the project root.
 
-### Option 3 : dans l'app Claude (claude.ai / desktop)
+### Option 3: in the Claude app (claude.ai / desktop)
 
-Zippe le dossier `skills/getanim/` puis importe le zip dans les réglages de Claude, section **Skills**. Le zip doit contenir le dossier `getanim/` avec `SKILL.md` et `analyse-page.js` dedans.
+Zip the `skills/getanim/` folder, then upload the zip in Claude's settings, under **Skills**. The zip must contain the `getanim/` folder with `SKILL.md` and `analyse-page.js` inside.
 
-## Contenu du dépôt
+## Repository layout
 
 ```
 .claude-plugin/
-├── plugin.json        # manifeste du plugin
-└── marketplace.json   # permet /plugin marketplace add EtrozTaCapte/getanim-skill
+├── plugin.json        # plugin manifest
+└── marketplace.json   # enables /plugin marketplace add EtrozTaCapte/getanim-skill
 skills/getanim/
-├── SKILL.md           # instructions du skill
-└── analyse-page.js    # script d'analyse injecté dans la page
+├── SKILL.md           # skill instructions
+└── analyse-page.js    # analysis script injected into the page
 ```
 
-## Utiliser le script seul
+## Using the script on its own
 
-`analyse-page.js` marche aussi sans Claude. Colle-le dans la console DevTools de la page à analyser (après chargement complet) puis lance :
+`analyse-page.js` also works without Claude. Paste it into the DevTools console of the page you want to analyse (once it has fully loaded), then run:
 
 ```js
-await analysePage()                         // analyse générale (scroll + souris)
-await analysePage({ scrollProbe: false })   // section plein écran sans scroll
-await analyseParticles()                    // canvas / WebGL / particules
+await analysePage()                         // general analysis (scroll + mouse)
+await analysePage({ scrollProbe: false })   // full-screen section with no scroll
+await analyseParticles()                    // canvas / WebGL / particles
 ```
 
-Le résultat est un objet JSON, copié dans le presse-papier quand c'est possible.
+The result is a JSON object, copied to the clipboard when possible.
+
+## License
+
+[MIT](LICENSE)

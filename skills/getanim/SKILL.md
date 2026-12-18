@@ -1,98 +1,100 @@
 ---
 name: getanim
-description: Récupère une animation ou le style d'une page web (/getanim suivi de l'URL et d'une précision facultative), l'écrit en prompt dans prompt-animation/, puis propose de l'intégrer au projet.
+description: Captures an animation or the style of a web page (/getanim followed by the URL and an optional note on which effect), writes it up as a prompt in prompt-animation/, then offers to integrate it into the current project.
 ---
 
-# /getanim : URL → prompt d'animation → intégration
+# /getanim: URL → animation prompt → integration
 
-Usage : `/getanim <url> [précision sur l'animation voulue]`
-Exemples : `/getanim https://exemple.com` · `/getanim https://exemple.com le curseur magnétique du hero` · `/getanim https://exemple.com la section cartes qui se retournent au scroll`
+Usage: `/getanim <url> [note on the animation you want]`
+Examples: `/getanim https://example.com` · `/getanim https://example.com the magnetic cursor in the hero` · `/getanim https://example.com the section where cards flip on scroll`
 
-Règle de fond : on recrée le **comportement et le style** avec des valeurs mesurées. On ne copie jamais le code minifié, les textes, les images, les logos ni la marque du site source. Le prompt décrit les formules avec des mots et des chiffres.
+Ground rule: recreate the **behaviour and the style** from measured values. Never copy the source site's minified code, copy, images, logos or brand. The prompt describes formulas in words and numbers.
 
-## Étape 0 : lire l'appel
+Talk to the user in their own language.
 
-- Extraire l'URL (obligatoire) et la précision (optionnelle). Sans URL, demander l'URL et s'arrêter.
-- Si la précision est absente, l'analyse couvre la page entière puis on demande à l'utilisateur quelle animation garder (étape 3).
+## Step 0: read the call
 
-## Étape 1 : capturer la page
+- Extract the URL (required) and the note (optional). Without a URL, ask for one and stop.
+- Without a note, analyse the whole page, then ask the user which animation to keep (step 3).
 
-1. Ouvrir l'URL dans l'outil navigateur disponible (Claude in Chrome, navigateur intégré, Playwright…). Sans navigateur, le dire en une ligne et proposer à l'utilisateur de coller lui-même le résultat du script dans la console.
-2. Attendre la fin de l'intro (2 à 4 s), faire une capture de l'état initial.
-3. Charger le script `analyse-page.js` (chercher dans cet ordre : le dossier de ce skill, à côté de ce `SKILL.md` ; puis `~/.claude/skills/getanim/analyse-page.js` ; puis `./analyse-page.js` du projet). S'il est introuvable, demander à l'utilisateur de le fournir. Injecter son contenu dans la page puis lancer :
-   - `await analysePage()` en général ;
-   - `await analysePage({ scrollProbe: false })` pour une section plein écran sans scroll ;
-   - `await analyseParticles()` en plus si `libs.canvas` montre un canvas plein écran (WebGL, particules).
-   Avant de renvoyer le JSON, retirer `scripts` et toute URL avec paramètres (les sorties de l'outil navigateur peuvent être bloquées sinon).
-4. Si une précision est donnée, se concentrer sur la section qui correspond (texte visible, sélecteur, position) : scroller jusqu'à elle, et refaire les mesures dessus.
+## Step 1: capture the page
 
-## Étape 2 : lire le comportement réel
+1. Open the URL with whatever browser tool is available (Claude in Chrome, the built-in browser, Playwright…). With no browser, say so in one line and offer the user to paste the script's output from their own console.
+2. Wait for the intro to finish (2 to 4 s) and take a screenshot of the initial state.
+3. Load the `analyse-page.js` script (look in this order: this skill's folder, next to this `SKILL.md`; then `~/.claude/skills/getanim/analyse-page.js`; then `./analyse-page.js` in the project). If it cannot be found, ask the user for it. Inject its content into the page, then run:
+   - `await analysePage()` in general;
+   - `await analysePage({ scrollProbe: false })` for a full-screen section with no scroll;
+   - `await analyseParticles()` as well if `libs.canvas` shows a full-screen canvas (WebGL, particles).
+   Before returning the JSON, strip `scripts` and any URL with query parameters (browser tool output can be blocked otherwise).
+4. If a note was given, focus on the matching section (visible text, selector, position): scroll to it and measure it again.
 
-Suivre la grille de la méthode :
+## Step 2: read the real behaviour
 
-- **GSAP global** → `scrollTriggers` (start/end, scrub, pin, snap, cibles, props) et `gsapTweens` donnent les valeurs exactes.
-- **GSAP en bundle (Next/Vite)** → chercher un texte visible unique de la section dans les chunks JS (`fetch` des `script[src]`, `indexOf`), lire les constantes, easings et formules pour les décrire.
-- **Curseur** : `jsKeywordHits.pointermove/mousemove > 0` + `mouseReactive` non vide = effet souris. `smoothed: true` = lerp/inertie (`x += (cible − x) * k`, k 0,05–0,25) ou `gsap.quickTo`. Élément fixe `pointer-events:none` < 100 px, souvent `mix-blend-mode: difference` = curseur custom. Confirmer avec la vraie souris (hover de l'outil) : repos, pendant, 1 s après.
-- **Webflow** (`libs.webflowIX`) → `Webflow.require('ix2').store.getState().ixData` (events + actionLists). « While scrolling » = timeline durée 100 + ScrollTrigger scrub (lissage 80 % ≈ `scrub: 0.8`). Easings : inOutQuad/Cubic/Quart, outCubic = power2.inOut / power3.inOut / power4.inOut / power3.out.
-- **Framer** (`libs.framerSite`) → JSON `#__framer__appearAnimationsContent` pour l'intro (initial/animate/transition, ressorts). Reveals au scroll : relever `opacity:0; translateY` avant, échantillonner toutes les 50 ms pendant. Ressort 500/60/1 ≈ 60 % du chemin restant par 50 ms. `matrix3d` → rotateX + perspective (−1/m34). Tickers = WAAPI linéaires.
-- **Particules / WebGL** → `analyseParticles()` : `tunables` (panneau de réglages interne) en priorité, taille de buffer `Float32Array`, rayon (gaussienne σ), force, retour (ressort ou lissage exponentiel), rendu `gl_PointSize`.
-- **Lenis** : classe `lenis` sur `<html>` (lire `window.lenis.options` si dispo, sinon `lerp: 0.1`). `animation-timeline` en CSS = scroll-driven natif.
-- Captures : état initial, pendant l'interaction, après.
+Follow this grid:
 
-## Étape 3 : choisir l'animation
+- **Global GSAP** → `scrollTriggers` (start/end, scrub, pin, snap, targets, props) and `gsapTweens` give the exact values.
+- **Bundled GSAP (Next/Vite)** → search the JS chunks for a unique visible text from the section (`fetch` the `script[src]` files, `indexOf`), read the constants, easings and formulas so you can describe them.
+- **Cursor**: `jsKeywordHits.pointermove/mousemove > 0` + non-empty `mouseReactive` = mouse effect. `smoothed: true` = lerp/inertia (`x += (target − x) * k`, k 0.05–0.25) or `gsap.quickTo`. A fixed `pointer-events:none` element < 100 px, often with `mix-blend-mode: difference` = custom cursor. Confirm with the real mouse (the tool's hover): at rest, during, 1 s after.
+- **Webflow** (`libs.webflowIX`) → `Webflow.require('ix2').store.getState().ixData` (events + actionLists). "While scrolling" = timeline of duration 100 + scrubbed ScrollTrigger (80 % smoothing ≈ `scrub: 0.8`). Easings: inOutQuad/Cubic/Quart, outCubic = power2.inOut / power3.inOut / power4.inOut / power3.out.
+- **Framer** (`libs.framerSite`) → the `#__framer__appearAnimationsContent` JSON for the intro (initial/animate/transition, springs). Scroll reveals: record `opacity:0; translateY` before, sample every 50 ms during. Spring 500/60/1 ≈ 60 % of the remaining distance per 50 ms. `matrix3d` → rotateX + perspective (−1/m34). Tickers = linear WAAPI.
+- **Particles / WebGL** → `analyseParticles()`: `tunables` (internal settings panel) first, `Float32Array` buffer size, radius (Gaussian σ), strength, return (spring or exponential smoothing), `gl_PointSize` rendering.
+- **Lenis**: `lenis` class on `<html>` (read `window.lenis.options` if available, otherwise `lerp: 0.1`). `animation-timeline` in CSS = native scroll-driven animation.
+- Screenshots: initial state, during the interaction, after.
 
-Si aucune précision n'a été donnée et que la page contient plusieurs effets notables, lister 2 à 5 effets trouvés (une ligne chacun) et demander lequel récupérer (ou « tous », un prompt par effet). Avec une précision, passer directement à l'étape 4.
+## Step 3: choose the animation
 
-## Étape 4 : écrire le prompt dans `prompt-animation/`
+If no note was given and the page has several notable effects, list 2 to 5 of them (one line each) and ask which one to capture (or "all", one prompt per effect). With a note, go straight to step 4.
 
-1. À la racine du projet courant, créer le dossier `prompt-animation/` s'il n'existe pas.
-2. Nom de fichier précis, en kebab-case : `<domaine-sans-tld>-<effet>.md`, ex. `stelladomo-hero-parallax.md`, `ennisz-particules-curseur.md`. Si le fichier existe déjà, ajouter `-v2`, `-v3`… sans écraser.
-3. Contenu du fichier :
+## Step 4: write the prompt in `prompt-animation/`
+
+1. At the root of the current project, create the `prompt-animation/` folder if it does not exist.
+2. Precise kebab-case file name: `<domain-without-tld>-<effect>.md`, e.g. `stelladomo-hero-parallax.md`, `ennisz-cursor-particles.md`. If the file already exists, add `-v2`, `-v3`… and never overwrite.
+3. File content:
 
 ```
-# Prompt animation : <effet en une phrase>
+# Animation prompt: <effect in one sentence>
 
-> Analysé depuis <domaine> le <date>. Décrit le comportement et le style avec des valeurs mesurées ;
-> ne reprend ni le code, ni les textes, ni les images de la source.
+> Analysed from <domain> on <date>. Describes the behaviour and style with measured values;
+> reuses none of the source's code, copy or images.
 
-## Ce qu'on a trouvé
-<libs, section ciblée, mécanismes repérés, 5 à 10 puces>
+## What we found
+<libs, targeted section, mechanisms spotted, 5 to 10 bullets>
 
-## Prompt à coller dans Claude Code
+## Prompt to paste into Claude Code
 
-Crée un composant React client `<Nom>` (adapter au framework du projet) : <effet côté utilisateur>.
-Respecte les conventions du projet (Tailwind si présent, dossiers, alias).
-Librairies : <GSAP / ScrollTrigger / Lenis / Framer Motion / rAF maison> — <rôle de chacune>.
+Create a client React component `<Name>` (adapt to the project's framework): <effect from the user's point of view>.
+Follow the project's conventions (Tailwind if present, folders, aliases).
+Libraries: <GSAP / ScrollTrigger / Lenis / Framer Motion / custom rAF> — <role of each>.
 
-## Données / props
-## Layout            (dimensions, grilles, espacements en px, breakpoints mesurés)
-## Animations au scroll   (par trigger : élément, start/end, scrub/pin, from→to, ease, durée)
-## Interactions curseur   (événements, lerp, rayon/force, falloff, curseur custom, aimant, parallax)
-## Intro / états     (timeline : t, cible, from→to, durée, ease, stagger)
-## Style             (polices rôle + graisse + tailles, couleurs hex, radius, ombres, flou, dégradés)
-## Accessibilité / perfs  (prefers-reduced-motion, pas de setState par frame, cleanup listeners/rAF/ScrollTrigger, gsap.context()/useGSAP, tactile)
+## Data / props
+## Layout              (dimensions, grids, spacing in px, measured breakpoints)
+## Scroll animations   (per trigger: element, start/end, scrub/pin, from→to, ease, duration)
+## Cursor interactions (events, lerp, radius/strength, falloff, custom cursor, magnet, parallax)
+## Intro / states      (timeline: t, target, from→to, duration, ease, stagger)
+## Style               (fonts role + weight + sizes, hex colours, radius, shadows, blur, gradients)
+## Accessibility / performance  (prefers-reduced-motion, no setState per frame, cleanup of listeners/rAF/ScrollTrigger, gsap.context()/useGSAP, touch)
 
-## Valeurs brutes relevées
-<extrait trié du JSON utile pour vérifier, sans URL ni code source copié>
+## Raw measured values
+<sorted excerpt of the useful JSON for checking, with no URLs and no copied source code>
 ```
 
-Toutes les sections vides sont retirées. Chaque valeur est un chiffre mesuré, pas un adjectif.
+Remove every empty section. Every value is a measured number, not an adjective.
 
-## Étape 5 : proposer l'intégration (questions à l'utilisateur)
+## Step 5: offer integration (questions for the user)
 
-Avant de poser les questions, inspecter rapidement le projet : `package.json` (framework, GSAP, Framer Motion, Lenis, Tailwind déjà installés ?), dossier des composants, pages/routes existantes, sections de la page d'accueil.
+Before asking, take a quick look at the project: `package.json` (framework; GSAP, Framer Motion, Lenis, Tailwind already installed?), components folder, existing pages/routes, sections of the home page.
 
-Poser les questions une par une (outil de question à choix si disponible), en s'appuyant sur cette structure :
+Ask the questions one at a time (with a multiple-choice question tool if available), following this structure:
 
-1. **Intégrer maintenant ?** « Le prompt est dans `prompt-animation/<fichier>.md`. Tu veux que je l'intègre directement au projet ? » Options : Oui / Non, garder juste le prompt. Si Non : s'arrêter en donnant le chemin du fichier.
-2. **Où ?** Proposer des emplacements réels trouvés dans le projet, ex. « Remplacer le hero de `app/page.tsx` », « Nouvelle section après `<Features />` », « Nouvelle page `/demo/<nom>` », « Autre (préciser) ». Signaler les dépendances à installer.
-3. **Contenus ?** « As-tu des images, textes ou couleurs précis à utiliser ? Indique-les dans Autre et envoie tes images. » Options : Utiliser des placeholders / Reprendre les contenus existants de la section / Autre (textes, couleurs, images). Les images envoyées sont copiées dans le dossier d'assets du projet (`public/` ou équivalent) avec des noms propres.
+1. **Integrate now?** "The prompt is in `prompt-animation/<file>.md`. Do you want me to integrate it into the project now?" Options: Yes / No, just keep the prompt. If No: stop and give the file path.
+2. **Where?** Offer real locations found in the project, e.g. "Replace the hero in `app/page.tsx`", "New section after `<Features />`", "New page `/demo/<name>`", "Other (specify)". Mention any dependencies to install.
+3. **Content?** "Do you have specific images, copy or colours to use? Put them in Other and send your images." Options: Use placeholders / Reuse the section's existing content / Other (copy, colours, images). Images the user sends are copied into the project's assets folder (`public/` or equivalent) with clean names.
 
-## Étape 6 : intégrer
+## Step 6: integrate
 
-1. Installer les dépendances manquantes avec le gestionnaire du projet (npm/pnpm/yarn/bun selon le lockfile).
-2. Créer le composant en suivant le prompt du fichier et les conventions du projet, avec les contenus donnés (jamais ceux du site source).
-3. Le brancher à l'emplacement choisi.
-4. Lancer build + lint (et le serveur de dev si possible pour une capture). Corriger les erreurs.
-5. Ajouter en bas du fichier prompt une ligne `Intégré le <date> dans <chemin du composant> (<emplacement>)`.
-6. Résumer : fichier prompt, composant créé, emplacement, dépendances ajoutées, ce qui reste approximatif (valeurs estimées et pourquoi).
+1. Install missing dependencies with the project's package manager (npm/pnpm/yarn/bun according to the lockfile).
+2. Create the component following the prompt file and the project's conventions, with the content the user provided (never the source site's).
+3. Wire it in at the chosen location.
+4. Run build + lint (and the dev server if possible for a screenshot). Fix any errors.
+5. Append a line at the bottom of the prompt file: `Integrated on <date> in <component path> (<location>)`.
+6. Summarise: prompt file, component created, location, dependencies added, what is still approximate (estimated values and why).

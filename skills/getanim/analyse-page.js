@@ -1,7 +1,7 @@
-/* analyse-page.js — à coller dans la console DevTools (ou exécuter via un outil navigateur)
- * sur la page à analyser, APRÈS chargement complet. Renvoie un objet JSON (copié aussi
- * dans le presse-papier si possible) qui sert de base au prompt Claude Code.
- * Usage : (await analysePage())  — options : { scrollProbe: true, mouseProbe: true }
+/* analyse-page.js — paste into the DevTools console (or run through a browser tool)
+ * on the page to analyse, AFTER it has fully loaded. Returns a JSON object (also copied
+ * to the clipboard when possible) used as the basis for the Claude Code prompt.
+ * Usage: (await analysePage())  — options: { scrollProbe: true, mouseProbe: true }
  */
 async function analysePage(opts = {}) {
   const { scrollProbe = true, mouseProbe = true } = opts;
@@ -18,7 +18,7 @@ async function analysePage(opts = {}) {
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   const frames = (n = 2) => new Promise((r) => { const f = () => (--n ? requestAnimationFrame(f) : r()); requestAnimationFrame(f); });
 
-  /* 1. Librairies : globals + URLs de scripts + marqueurs DOM */
+  /* 1. Libraries: globals + script URLs + DOM markers */
   const scripts = [...D.scripts].map((s) => s.src).filter(Boolean);
   const html = D.documentElement;
   const has = (re) => scripts.some((u) => re.test(u));
@@ -67,7 +67,7 @@ async function analysePage(opts = {}) {
     R.gsapTweens = out;
   }
 
-  /* 3. Animations CSS / WAAPI, keyframes, transitions */
+  /* 3. CSS / WAAPI animations, keyframes, transitions */
   const keyframes = {}, transitions = new Set(), mediaQ = new Set(), cssVars = {};
   for (const sh of D.styleSheets) {
     let rules; try { rules = sh.cssRules; } catch (e) { continue; }
@@ -92,7 +92,7 @@ async function analysePage(opts = {}) {
   }));
   R.scrollDrivenCSS = !!Object.values(keyframes).length && [...D.querySelectorAll('*')].some((e) => { const s = getComputedStyle(e); return s.animationTimeline && s.animationTimeline !== 'auto'; });
 
-  /* 4. Design tokens : typo, couleurs, layout */
+  /* 4. Design tokens: type, colours, layout */
   const count = (arr) => Object.entries(arr.reduce((m, v) => ((m[v] = (m[v] || 0) + 1), m), {})).sort((a, b) => b[1] - a[1]);
   const vis = [...D.body.querySelectorAll('*')].filter((e) => e.offsetWidth && e.offsetHeight).slice(0, 4000);
   const cs = vis.map((e) => [e, getComputedStyle(e)]);
@@ -107,7 +107,7 @@ async function analysePage(opts = {}) {
   R.blendModes = count(cs.map(([, s]) => s.mixBlendMode).filter((v) => v !== 'normal')).slice(0, 4);
   R.viewport = { w: innerWidth, h: innerHeight, docH: D.documentElement.scrollHeight };
 
-  /* 5. Structure : sections principales */
+  /* 5. Structure: main sections */
   const main = D.querySelector('main') || D.body;
   R.structure = [...main.children].filter((e) => e.offsetHeight > 40).slice(0, 30).map((e) => {
     const s = getComputedStyle(e);
@@ -118,13 +118,13 @@ async function analysePage(opts = {}) {
   });
   R.fixedOrSticky = cs.filter(([, s]) => s.position === 'fixed' || s.position === 'sticky').slice(0, 15).map(([e, s]) => ({ sel: sel(e), pos: s.position, z: s.zIndex, pe: s.pointerEvents, w: e.offsetWidth, h: e.offsetHeight }));
 
-  /* 6. Curseur : curseur natif masqué, curseur custom, éléments qui réagissent à la souris */
+  /* 6. Cursor: hidden native cursor, custom cursor, elements that react to the mouse */
   const cursorNone = cs.filter(([, s]) => s.cursor === 'none').map(([e]) => sel(e));
   const customCursor = cs.filter(([e, s]) => (s.position === 'fixed' || s.position === 'absolute') && s.pointerEvents === 'none' && e.offsetWidth < 200 && e.offsetHeight < 200 && /cursor|pointer|follower|ball|dot|blob/i.test(sel(e) + (e.dataset ? Object.keys(e.dataset).join() : '')));
   R.cursor = { cursorNoneOn: cursorNone.slice(0, 5), customCursorCandidates: customCursor.map(([e, s]) => ({ sel: sel(e), w: e.offsetWidth, h: e.offsetHeight, blend: s.mixBlendMode, radius: s.borderRadius, bg: s.backgroundColor })) };
   R.cursor.dataAttrs = [...new Set([...D.querySelectorAll('*')].flatMap((e) => [...e.attributes].map((a) => a.name)).filter((n) => /cursor|magnet|hover|parallax|tilt|data-speed|data-lag|data-scroll/i.test(n)))];
 
-  // Recherche de mots-clés dans le code JS (scripts same-origin / CORS ok)
+  // Keyword search in the JS code (same-origin / CORS-enabled scripts)
   const kw = { mousemove: /mousemove/g, pointermove: /pointermove/g, clientX: /clientX/g, quickTo: /quickTo/g, quickSetter: /quickSetter/g, magnetic: /magnet/gi, lerp: /lerp/g, mouseenter: /mouseenter/g, deviceorientation: /deviceorientation/g, requestAnimationFrame: /requestAnimationFrame/g };
   const kwHits = {};
   for (const u of scripts.slice(0, 25)) {
@@ -133,7 +133,7 @@ async function analysePage(opts = {}) {
   for (const s of D.querySelectorAll('script:not([src])')) for (const [k, re] of Object.entries(kw)) { const n = (s.textContent.match(re) || []).length; if (n) kwHits[k] = (kwHits[k] || 0) + n; }
   R.jsKeywordHits = kwHits;
 
-  // Sonde dynamique : on simule la souris et on regarde quels éléments changent
+  // Dynamic probe: simulate the mouse and watch which elements change
   const snap = () => new Map(vis.slice(0, 2500).map((e) => { const s = getComputedStyle(e); return [e, s.transform + '|' + s.translate + '|' + s.opacity + '|' + s.left + '|' + s.top + '|' + s.clipPath]; }));
   const diff = (a, b) => [...a].filter(([e, v]) => b.get(e) !== v).map(([e]) => e);
   if (mouseProbe) {
@@ -150,9 +150,9 @@ async function analysePage(opts = {}) {
     const b = snap();
     await sleep(700); const c = snap();
     const moved = diff(a, c);
-    const lagging = moved.filter((e) => b.get(e) !== c.get(e)); // continue de bouger après l'event => lerp / inertie
+    const lagging = moved.filter((e) => b.get(e) !== c.get(e)); // keeps moving after the event => lerp / inertia
     R.mouseReactive = moved.slice(0, 25).map((e) => ({ sel: sel(e), before: a.get(e).slice(0, 120), after: c.get(e).slice(0, 120), smoothed: lagging.includes(e) }));
-    // Sonde hover / aimant sur les liens & boutons
+    // Hover / magnet probe on links & buttons
     const btns = [...D.querySelectorAll('a,button,[class*="magnet"],[data-magnetic]')].filter((e) => { const r = e.getBoundingClientRect(); return r.top > 0 && r.bottom < innerHeight && r.width > 0; }).slice(0, 6);
     R.hoverProbe = [];
     for (const btn of btns) {
@@ -164,7 +164,7 @@ async function analysePage(opts = {}) {
     }
   }
 
-  // Sonde scroll : éléments dont le style change avec le scroll (parallax, reveal, pin)
+  // Scroll probe: elements whose style changes with scroll (parallax, reveal, pin)
   if (scrollProbe) {
     const y0 = scrollY, steps = [0, 0.25, 0.5, 0.75].map((p) => Math.round(p * (D.documentElement.scrollHeight - innerHeight)));
     const changed = new Map();
@@ -185,19 +185,19 @@ async function analysePage(opts = {}) {
   return R;
 }
 
-/* analyseParticles() — sonde dédiée aux effets canvas / WebGL / particules.
- * Usage : (await analyseParticles())
- * - liste les canvas (contexte 2d / webgl / webgl2, taille, position, parent)
- * - repère les libs de particules (three, tsParticles, particles.js, pixi, ogl, regl, p5)
- * - fouille le JS chargé : shaders (gl_PointSize), écouteurs souris, et surtout les panneaux de
- *   réglages internes du type {key, label, min, max, def} qui donnent les vraies valeurs par défaut
- * - extrait des extraits autour des formules de falloff (Math.exp(-d²/…)) et des tailles de buffers
+/* analyseParticles() — probe for canvas / WebGL / particle effects.
+ * Usage: (await analyseParticles())
+ * - lists canvases (2d / webgl / webgl2 context, size, position, parent)
+ * - detects particle libraries (three, tsParticles, particles.js, pixi, ogl, regl, p5)
+ * - searches the loaded JS: shaders (gl_PointSize), mouse listeners, and above all internal
+ *   settings panels shaped like {key, label, min, max, def} that give the real default values
+ * - pulls snippets around falloff formulas (Math.exp(-d²/…)) and buffer sizes
  */
 async function analyseParticles() {
   const W = window, D = document, R = {};
   R.canvases = [...D.querySelectorAll('canvas')].map((c) => {
     let ctx = 'inconnu';
-    // ne pas créer de contexte : on lit celui qui existe déjà si possible
+    // do not create a context: read the existing one when possible
     for (const t of ['webgl2', 'webgl', '2d']) { try { if (c.getContext(t)) { ctx = t; break; } } catch (e) {} }
     const s = getComputedStyle(c), r = c.getBoundingClientRect();
     return { ctx, px: `${c.width}x${c.height}`, css: `${Math.round(r.width)}x${Math.round(r.height)}`, position: s.position,

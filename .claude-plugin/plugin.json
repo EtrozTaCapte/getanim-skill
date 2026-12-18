@@ -1,9 +1,20 @@
 {
   "name": "getanim",
   "version": "1.0.0",
-  "description": "Récupère une animation ou le style d'une page web, l'écrit en prompt dans prompt-animation/, puis propose de l'intégrer au projet.",
-  "author": { "name": "EtrozTaCapte", "url": "https://github.com/EtrozTaCapte" },
+  "description": "Captures an animation or the style of a web page, writes it up as a prompt in prompt-animation/, then offers to integrate it into your project.",
+  "author": {
+    "name": "EtrozTaCapte",
+    "url": "https://github.com/EtrozTaCapte"
+  },
   "homepage": "https://github.com/EtrozTaCapte/getanim-skill",
   "repository": "https://github.com/EtrozTaCapte/getanim-skill",
-  "keywords": ["animation", "gsap", "scrolltrigger", "framer", "webflow", "prompt"]
+  "keywords": [
+    "animation",
+    "gsap",
+    "scrolltrigger",
+    "framer",
+    "webflow",
+    "prompt"
+  ],
+  "license": "MIT"
 }
